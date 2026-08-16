@@ -2,6 +2,7 @@ import argparse
 import heapq
 import json
 import logging
+import re
 import sys
 from enum import Enum
 from pathlib import Path
@@ -15,6 +16,21 @@ from src.models.point import Point
 from src.models.stash_preview import parse_stashes
 
 logger = logging.getLogger(__name__)
+
+def infer_rarity_id_from_suffix(item_id):
+    """Infer a rarity id from the trailing numeric suffix of an item id.
+
+    Item ids encode rarity in their suffix (e.g. Bandage_1001 = Poor,
+    LuckPotion_4001 = Rare): suffix // 1000 is the rarity id. Returns the
+    rarity id if it falls in the Poor..Unique (1..7) range, else None.
+    """
+    match = re.search(r'_(\d{4,})$', item_id or "")
+    if not match:
+        return None
+    rarity_id = int(match.group(1)) // 1000
+    if 1 <= rarity_id <= 7:
+        return rarity_id
+    return None
 
 class StashType(Enum):
     NONE = 0
@@ -195,12 +211,20 @@ class Storage:
 
                 if rarity_id is None:
                     # Item not in assets database (e.g. assets not yet updated).
-                    # Fall back to Common (2) so the sort can still include it.
-                    logger.warning(
-                        "Unknown rarity for item %s (rarity=%r) – defaulting to Common",
-                        item_id, rarity,
-                    )
-                    rarity_id = 2
+                    # Try the item id's numeric suffix, which encodes rarity
+                    # (e.g. LuckPotion_4001 = Rare), before defaulting to Common.
+                    rarity_id = infer_rarity_id_from_suffix(item_id)
+                    if rarity_id is not None:
+                        logger.info(
+                            "Item %s not in assets – inferred rarity %s from id suffix",
+                            item_id, rarity_id,
+                        )
+                    else:
+                        logger.warning(
+                            "Unknown rarity for item %s (rarity=%r) – defaulting to Common",
+                            item_id, rarity,
+                        )
+                        rarity_id = 2
 
                 if not name:
                     name = item_data_manager.format_design_id_as_name(item_id) or item_id
