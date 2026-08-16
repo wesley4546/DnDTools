@@ -1149,7 +1149,9 @@ class WorkspaceManager:
             if itm.stash is self._stash and not getattr(itm, "stacked", False)
         ]
 
-        candidates.sort(key=lambda itm: (itm.width * itm.height, getattr(itm, "rarity", 0)))
+        # Largest items first: each buffered item costs the same two drags,
+        # so evict the ones that free the most cells per drag.
+        candidates.sort(key=lambda itm: (-(itm.width * itm.height), getattr(itm, "rarity", 0)))
 
         moves = 0
         for candidate in candidates:
@@ -1629,8 +1631,6 @@ class StashSorter:
                         self._overlay_log("Stacking phase failed; aborting sort.")
                         return False
 
-                self._overlay_update("Planning workspace preparation...", status="info")
-                self._workspace_mgr.ensure_initial_workspace(self._workspace_mgr.workspace_min_free_cells)
                 self._overlay_update("Analyzing stash contents...", status="info")
 
                 unique_items: Dict[int, Item] = {}
@@ -1647,6 +1647,15 @@ class StashSorter:
 
                 self._overlay_update("Calculating deterministic layout...", status="info")
                 plan = self._build_sort_plan(active_items)
+
+                if plan is not None and self._count_required_moves(plan) > 0:
+                    self._overlay_update("Planning workspace preparation...", status="info")
+                    buffered_before = len(self._buffer_tracker.buffered_items)
+                    self._workspace_mgr.ensure_initial_workspace(self._workspace_mgr.workspace_min_free_cells)
+                    if len(self._buffer_tracker.buffered_items) != buffered_before:
+                        # Re-plan so execution ordering accounts for the
+                        # items buffered to inventory for workspace headroom.
+                        plan = self._build_sort_plan(active_items)
 
                 if plan and self.learning_manager and self._learning_session_id:
                     try:
