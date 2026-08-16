@@ -256,6 +256,12 @@ class LayoutPlanner:
             if record:
                 learning_payload[id(itm)] = record
 
+        # Interchangeable items (same id/rarity/size) tie in the comparator, so
+        # keep each one in a target slot it already occupies rather than
+        # swapping identical items with each other. learning_payload keeps the
+        # pre-permutation slots; the layouts it describes are identical.
+        self._reconcile_interchangeable(items, positions)
+
         execution_order = sorted(
             [PlanEntry(item=itm, target=positions[id(itm)]) for itm in items],
             key=lambda entry: (
@@ -265,6 +271,35 @@ class LayoutPlanner:
             ),
         )
         return LayoutPlan(positions=positions, order=execution_order, learning=learning_payload)
+
+    def _reconcile_interchangeable(self, items: List[Item], positions: Dict[int, Point]) -> None:
+        """Permute target slots within groups of identical items so members already
+        sitting on one of the group's target slots keep it (avoids no-op swaps)."""
+        groups: Dict[Tuple[Any, ...], List[Item]] = {}
+        for itm in items:
+            key = (itm.item_id, getattr(itm, "rarity", None), itm.width, itm.height)
+            groups.setdefault(key, []).append(itm)
+        for members in groups.values():
+            if len(members) < 2:
+                continue
+            slot_by_cell = {}
+            for itm in members:
+                slot = positions[id(itm)]
+                slot_by_cell[(slot.x, slot.y)] = slot
+            movers, taken = [], set()
+            for itm in members:
+                pos = itm.position
+                cell = (pos.x, pos.y) if pos is not None else None
+                if cell is not None and cell in slot_by_cell and cell not in taken:
+                    taken.add(cell)
+                    positions[id(itm)] = slot_by_cell[cell]
+                else:
+                    movers.append(itm)
+            if not taken:
+                continue
+            remaining = [slot for cell, slot in sorted(slot_by_cell.items()) if cell not in taken]
+            for itm, slot in zip(movers, remaining):
+                positions[id(itm)] = slot
 
     def _priority_key(self, item: Item) -> Tuple[int, int, int, int, str]:
         area = item.width * item.height
