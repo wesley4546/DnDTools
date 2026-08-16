@@ -1030,7 +1030,9 @@ class WorkspaceManager:
                     moved_items.add(occupying_item)
                     continue
 
-                new_pos = self._stash.find_empty_slot(occupying_item)
+                new_pos = self._blocker_resolver.find_safe_slot(
+                    occupying_item, target_point, item.width, item.height
+                )
                 if new_pos:
                     if self._inv and self._buffer_tracker.blocker_move_counts[blocker_id] >= 1:
                         inv_slot_retry = self._inv.find_empty_slot(occupying_item)
