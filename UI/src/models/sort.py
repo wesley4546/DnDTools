@@ -2267,6 +2267,30 @@ class StashSorter:
 
             self._safety_snapshot()
 
+        # ── Return pass ─────────────────────────────────────────────
+        # Workspace eviction can buffer items into the inventory after
+        # their own plan entries have already executed; nothing later in
+        # the plan touches them, so bring any stranded items back now.
+        for leftover in list(self._buffer_tracker.buffered_items.values()):
+            if self.inv is None or leftover.stash is not self.inv:
+                continue
+            if getattr(leftover, "stacked", False):
+                continue
+            if not self._safety_check():
+                return False
+            target = self._plan_state.positions.get(id(leftover))
+            if target is not None and self._move_item_to_target(leftover, target, set()):
+                continue
+            fallback = self.stash.find_empty_slot(leftover)
+            if fallback is None:
+                logger.error("Unable to return buffered item %s to the stash", leftover)
+                self._overlay_log("Unable to return a buffered item to the stash; aborting sort.")
+                self._record_failure_reason("buffer_return_failed")
+                return False
+            logger.debug("Returning buffered item %s to stash slot %s", leftover, fallback)
+            leftover.stash.move(leftover, fallback, self.stash)
+            self._buffer_tracker.unmark(leftover)
+
         self._overlay_update("Sorting complete.", status="success")
         return True
 
