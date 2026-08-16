@@ -958,18 +958,20 @@ class StashManager:
             inv_items = []
             session.add_log("Unable to read latest inventory snapshot; continuing with empty inventory.")
 
-        # Filter out Supplied (loot state 1) items from inventory — the game
-        # prevents moving them into the stash.
+        # Identify Supplied (loot state 1) items in the inventory — the game
+        # prevents moving them into the stash.  Keep them in the Storage
+        # model so their bag cells stay occupied (the sorter parks stash
+        # items into empty inventory cells); they are excluded from the
+        # transfer list below instead.
+        supplied_slots = set()
         if include_inventory and inv_items:
-            original_count = len(inv_items)
-            inv_items = [
-                it for it in inv_items
-                if not (isinstance(it, dict) and it.get("data", {}).get("lootState") == 1)
-            ]
-            supplied_skipped = original_count - len(inv_items)
-            if supplied_skipped:
+            for it in inv_items:
+                if isinstance(it, dict) and it.get("data", {}).get("lootState") == 1:
+                    supplied_slots.add(it.get("slotId"))
+            supplied_slots.discard(None)
+            if supplied_slots:
                 session.add_log(
-                    f"Excluded {supplied_skipped} Supplied item(s) from transfer (cannot be stashed)."
+                    f"Excluded {len(supplied_slots)} Supplied item(s) from transfer (cannot be stashed)."
                 )
 
         stash = Storage(int(stash_id), stash_items)
@@ -1054,7 +1056,12 @@ class StashManager:
 
         # ── Transfer mode: mark inventory items for placement in stash ──
         if include_inventory and inventory and inventory.pq:
-            transfer_count = sorter.mark_items_for_transfer(list(inventory.pq))
+            transfer_items = [
+                item for item in inventory.pq
+                if (item.position.y * inventory.width + item.position.x)
+                not in supplied_slots
+            ]
+            transfer_count = sorter.mark_items_for_transfer(transfer_items)
             if transfer_count:
                 session.add_log(
                     f"Transfer mode: {transfer_count} inventory item(s) will be placed into the stash."
