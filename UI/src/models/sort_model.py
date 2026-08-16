@@ -173,6 +173,18 @@ class SortAdaptiveModel:
 
     # ── Public API: prediction ───────────────────────────────────────
 
+    def has_item_model(self) -> bool:
+        """True when a usable placement model is loaded.
+
+        Without a placement model the whole ML path is considered absent:
+        callers should not consult the risk model either and fall back to
+        deterministic heuristics.
+        """
+        if self._item_estimator is not None:
+            return True
+        payload = self._item_payload
+        return bool(payload and validate_model_payload(payload, ITEM_FEATURE_NAMES))
+
     def predict_risk(self, features: Dict[str, float]) -> float:
         """
         Return the predicted probability (0-1) that a sort session with

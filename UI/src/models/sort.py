@@ -1381,7 +1381,7 @@ class StashSorter:
         self._failure_reason: Optional[str] = None
         self._session_summary: Optional[Dict[str, Any]] = None
         self._safety_monitor: Optional[SortSafetyMonitor] = None
-        self.learning_manager = get_sort_learning_manager()
+        self.learning_manager = get_sort_learning_manager() if self._ml_sort_enabled() else None
         self._learning_session_id: Optional[str] = None
         self.feedback_handle = None
 
@@ -2108,8 +2108,18 @@ class StashSorter:
             return
         self._plan_state.learning_records.pop(token, None)
 
+    @staticmethod
+    def _ml_sort_enabled() -> bool:
+        try:
+            from src.models.settings import settings_manager
+            return bool(settings_manager.get("mlSortEnabled", True))
+        except Exception:
+            return True
+
     def _record_move_outcome(self, item: Item, target: Point, verified: bool, attempts: int) -> None:
         """Record a physical move outcome to the event store for ML training."""
+        if not self.learning_manager:
+            return
         try:
             store = get_event_store()
         except Exception:

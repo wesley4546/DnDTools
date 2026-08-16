@@ -35,6 +35,19 @@ logger = logging.getLogger(__name__)
 _FEATURE_NAMES: List[str] = list(RISK_FEATURE_NAMES)
 
 
+def deterministic_workspace_cells(
+    stash_fill_ratio: float, base_min: int = 6, max_extra: int = 12
+) -> int:
+    """Model-free workspace sizing: more scratch space as the stash fills.
+
+    Below 75% fill the base is enough; from there the extra ramps linearly
+    to max_extra at a completely full stash (85% fill -> roughly base + 5).
+    """
+    fill = max(0.0, min(1.0, float(stash_fill_ratio or 0.0)))
+    ramp = max(0.0, min(1.0, (fill - 0.75) / 0.25))
+    return base_min + math.ceil(max_extra * ramp)
+
+
 @dataclass
 class SortFeedbackHandle:
     """
@@ -59,10 +72,20 @@ class SortFeedbackHandle:
         features[key] = float(value)
 
     def recommended_workspace_cells(self, base_min: int = 6, max_extra: int = 12) -> int:
-        risk = max(0.0, min(1.0, self.prediction or 0.0))
-        workspace = self.observer.model.recommended_workspace_cells(
-            risk=risk, base_min=base_min, max_extra=max_extra,
-        )
+        if self.prediction is None:
+            # ML inactive (setting off, or no placement model): size the
+            # workspace deterministically from the stash fill ratio.
+            features = self.record.get("features") or {}
+            stash_total = max(1.0, float(features.get("stash_total_cells") or 1.0))
+            stash_occupied = float(features.get("stash_occupied_cells") or 0.0)
+            workspace = deterministic_workspace_cells(
+                stash_occupied / stash_total, base_min=base_min, max_extra=max_extra,
+            )
+        else:
+            risk = max(0.0, min(1.0, self.prediction))
+            workspace = self.observer.model.recommended_workspace_cells(
+                risk=risk, base_min=base_min, max_extra=max_extra,
+            )
         self.record.setdefault("features", {})["workspace_target"] = workspace
         return workspace
 
@@ -86,11 +109,10 @@ class SortFeedbackHandle:
         }
         self.record["summary"] = summary
 
-        # Record the completion event
-        self.observer._record_completion(self.record)
-
-        # Trigger incremental risk training
-        self.observer._schedule_risk_training()
+        # Only record events and train while the ML path is active.
+        if self.prediction is not None:
+            self.observer._record_completion(self.record)
+            self.observer._schedule_risk_training()
 
         self._finalized = True
         return summary
@@ -138,6 +160,12 @@ class SortObserver:
             "metrics": {},
         }
 
+        if not self.ml_active():
+            # ML disabled or no placement model shipped: no risk prediction,
+            # no event recording — the handle sizes the workspace from the
+            # stash fill ratio instead.
+            return SortFeedbackHandle(observer=self, record=record, prediction=None)
+
         # Build risk features from the base features
         risk_features = self._build_risk_features(record)
         prediction = self.model.predict_risk(risk_features)
@@ -160,6 +188,24 @@ class SortObserver:
             logger.debug("Failed to record SORT_STARTED: %s", exc, exc_info=True)
 
         return SortFeedbackHandle(observer=self, record=record, prediction=prediction)
+
+    def ml_active(self) -> bool:
+        """Whether the adaptive-model path should be used at all.
+
+        Off when the user disables it in settings, and also when no
+        placement model is loaded — without a placement model the risk
+        model is not consulted either.
+        """
+        try:
+            from src.models.settings import settings_manager
+            if not settings_manager.get("mlSortEnabled", True):
+                return False
+        except Exception:
+            pass
+        try:
+            return bool(self.model.has_item_model())
+        except Exception:
+            return False
 
     # ── Delegated by the handle ──────────────────────────────────────
 

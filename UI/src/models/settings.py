@@ -103,6 +103,7 @@ class SettingsManager:
             "closeToTrayEnabled": True,
             "developerMode": False,
             "sortFeedbackSyncEnabled": True,
+            "mlSortEnabled": True,
             "overlayEnabled": False,
             "overlayHotkey": "ctrl+shift+o",
             "overlayOpacity": 0.92,
@@ -285,6 +286,19 @@ class SettingsManager:
             }
         else:
             normalized["sortFeedbackSyncEnabled"] = bool(sync_value)
+
+        ml_sort_value = normalized.get("mlSortEnabled")
+        if isinstance(ml_sort_value, str):
+            normalized["mlSortEnabled"] = ml_sort_value.strip().lower() in {
+                "1",
+                "true",
+                "yes",
+                "on",
+            }
+        elif ml_sort_value is None:
+            normalized["mlSortEnabled"] = True
+        else:
+            normalized["mlSortEnabled"] = bool(ml_sort_value)
 
         # ── Overlay settings ──
         overlay_enabled_value = normalized.get("overlayEnabled")

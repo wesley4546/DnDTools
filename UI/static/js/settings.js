@@ -20,6 +20,7 @@
         const closeToTrayCheckbox = document.getElementById('closeToTrayEnabled');
         const developerModeCheckbox = document.getElementById('developerMode');
         const feedbackSyncCheckbox = document.getElementById('sortFeedbackSyncEnabled');
+        const mlSortCheckbox = document.getElementById('mlSortEnabled');
         const overlayEnabledCheckbox = document.getElementById('overlayEnabled');
         const overlayHotkeyInput = document.getElementById('overlayHotkey');
         const overlayOpacitySlider = document.getElementById('overlayOpacity');
@@ -63,6 +64,7 @@
             closeToTrayEnabled: 'Close to Tray',
             developerMode: 'Developer Mode',
             sortFeedbackSyncEnabled: 'Global Sort Learning',
+            mlSortEnabled: 'Adaptive Sorting Model',
             overlayEnabled: 'Game Overlay',
             overlayHotkey: 'Overlay Toggle Hotkey',
             overlayOpacity: 'Overlay Opacity',
@@ -200,6 +202,7 @@
                 ),
                 developerMode: normalizeBoolean(settings.developerMode),
                 sortFeedbackSyncEnabled: normalizeBoolean(settings.sortFeedbackSyncEnabled),
+                mlSortEnabled: normalizeBoolean(settings.mlSortEnabled === undefined ? true : settings.mlSortEnabled),
                 overlayEnabled: normalizeBoolean(settings.overlayEnabled),
                 overlayHotkey: (settings.overlayHotkey || '').trim().toLowerCase(),
                 overlayOpacity: toNumber(settings.overlayOpacity),
@@ -223,6 +226,7 @@
                 closeToTrayEnabled: settings.closeToTrayEnabled !== false,
                 developerMode: Boolean(settings.developerMode),
                 sortFeedbackSyncEnabled: Boolean(settings.sortFeedbackSyncEnabled),
+                mlSortEnabled: settings.mlSortEnabled !== false,
                 overlayEnabled: Boolean(settings.overlayEnabled),
                 overlayHotkey: settings.overlayHotkey || 'ctrl+shift+o',
                 overlayOpacity: parseFloat(settings.overlayOpacity) || 0.92,
@@ -248,6 +252,7 @@
                 closeToTrayEnabled: closeToTrayCheckbox ? closeToTrayCheckbox.checked : true,
                 developerMode: developerModeCheckbox ? developerModeCheckbox.checked : false,
                 sortFeedbackSyncEnabled: feedbackSyncCheckbox ? feedbackSyncCheckbox.checked : false,
+                mlSortEnabled: mlSortCheckbox ? mlSortCheckbox.checked : true,
                 overlayEnabled: overlayEnabledCheckbox ? overlayEnabledCheckbox.checked : false,
                 overlayHotkey: overlayHotkeyInput ? overlayHotkeyInput.value : 'ctrl+shift+o',
                 overlayOpacity: overlayOpacitySlider ? parseInt(overlayOpacitySlider.value, 10) / 100 : 0.92,
@@ -555,6 +560,10 @@
 
                 if (feedbackSyncCheckbox) {
                     feedbackSyncCheckbox.checked = Boolean(currentSettings.sortFeedbackSyncEnabled);
+                }
+
+                if (mlSortCheckbox) {
+                    mlSortCheckbox.checked = currentSettings.mlSortEnabled !== false;
                 }
 
                 if (overlayEnabledCheckbox) {
@@ -1193,6 +1202,7 @@
                 closeToTrayEnabled: closeToTrayCheckbox ? closeToTrayCheckbox.checked : true,
                 developerMode: developerModeCheckbox ? developerModeCheckbox.checked : false,
                 sortFeedbackSyncEnabled: feedbackSyncCheckbox ? feedbackSyncCheckbox.checked : false,
+                mlSortEnabled: mlSortCheckbox ? mlSortCheckbox.checked : true,
                 overlayEnabled: overlayEnabledCheckbox ? overlayEnabledCheckbox.checked : false,
                 overlayHotkey: overlayHotkeyInput ? overlayHotkeyInput.value : 'ctrl+shift+o',
                 overlayOpacity: overlayOpacitySlider ? parseInt(overlayOpacitySlider.value, 10) / 100 : 0.92,
@@ -1501,7 +1511,8 @@
                 closeToTrayEnabled: true,
                 noDelay: false,
                 developerMode: false,
-                sortFeedbackSyncEnabled: false
+                sortFeedbackSyncEnabled: false,
+                mlSortEnabled: true
             };
         }
 
@@ -1713,6 +1724,7 @@
             { element: closeToTrayCheckbox, events: ['change'] },
             { element: developerModeCheckbox, events: ['change'] },
             { element: feedbackSyncCheckbox, events: ['change'] },
+            { element: mlSortCheckbox, events: ['change'] },
             { element: overlayEnabledCheckbox, events: ['change'] },
             { element: overlayHotkeyInput, events: ['change', 'blur'] },
             { element: overlayOpacitySlider, events: ['change'] },
