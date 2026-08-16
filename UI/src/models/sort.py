@@ -303,7 +303,7 @@ class LayoutPlanner:
 
     def _priority_key(self, item: Item) -> Tuple[int, int, int, int, str]:
         area = item.width * item.height
-        rarity = getattr(item, "rarity", 0) or 0
+        rarity = Item._rarity_rank(getattr(item, "rarity", 0))
         return (-area, -max(item.width, item.height), -rarity, -item.height, item.name or "")
 
     def _learning_sort_key(self, item: Item) -> Tuple[Any, ...]:
@@ -334,7 +334,7 @@ class LayoutPlanner:
         width = float(getattr(item, "width", 0) or 0)
         height = float(getattr(item, "height", 0) or 0)
         longest = max(width, height)
-        rarity = float(getattr(item, "rarity", 0) or 0)
+        rarity = float(Item._rarity_rank(getattr(item, "rarity", 0)))
         slot_x = float(getattr(pos, "x", 0) or 0)
         slot_y = float(getattr(pos, "y", 0) or 0)
         norm_x = slot_x / float(max(1, self.width - 1))
@@ -416,7 +416,7 @@ class LayoutPlanner:
         width = float(getattr(item, "width", 0) or 0)
         height = float(getattr(item, "height", 0) or 0)
         longest = max(width, height)
-        rarity = float(getattr(item, "rarity", 0) or 0)
+        rarity = float(Item._rarity_rank(getattr(item, "rarity", 0)))
         slot_x = float(x)
         slot_y = float(y)
         norm_x = slot_x / float(max(1, self.width - 1))
